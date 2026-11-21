@@ -38,6 +38,7 @@ from nanobot.config.paths import get_media_dir
 from nanobot.config_base import Base
 from nanobot.events import ContextCompactionEvent
 from nanobot.security.network import validate_url_target
+from nanobot.runtime_context import RUNTIME_CONTEXT_INPUT_META, RuntimeContextBlock
 from nanobot.utils.helpers import split_message
 from nanobot.utils.logging_bridge import redirect_lib_logging
 
@@ -1682,7 +1683,7 @@ class TelegramChannel(BaseChannel):
     def _build_message_metadata(message: Message, user: User) -> dict[str, Any]:
         """Build common Telegram inbound metadata payload."""
         reply_to = getattr(message, "reply_to_message", None)
-        return {
+        metadata = {
             "message_id": message.message_id,
             "user_id": user.id,
             "username": user.username,
@@ -1692,6 +1693,17 @@ class TelegramChannel(BaseChannel):
             "is_forum": bool(getattr(message.chat, "is_forum", False)),
             "reply_to_message_id": getattr(reply_to, "message_id", None) if reply_to else None,
         }
+
+        # Attach Telegram message identity as runtime context so the assistant
+        # can see which message it is replying to and uniquely identify each
+        # incoming message (follows the Matrix channel pattern).
+        lines = [f"Telegram message_id: {message.message_id}"]
+        if metadata["reply_to_message_id"]:
+            lines.append(f"Reply to message_id: {metadata['reply_to_message_id']}")
+        metadata[RUNTIME_CONTEXT_INPUT_META] = [
+            RuntimeContextBlock(source="telegram_message", content="\n".join(lines))
+        ]
+        return metadata
 
     async def _extract_reply_context(self, message: Message) -> str | None:
         reply = getattr(message, "reply_to_message", None)
@@ -1707,14 +1719,15 @@ class TelegramChannel(BaseChannel):
         bot_id, _ = await self._ensure_bot_identity()
         reply_user = getattr(reply, "from_user", None)
 
+        reply_msg_id = getattr(reply, "message_id", None)
         if bot_id and reply_user and getattr(reply_user, "id", None) == bot_id:
-            return f"[Reply to bot: {text}]"
+            return f"[Reply to bot (msg {reply_msg_id}): {text}]"
         elif reply_user and getattr(reply_user, "username", None):
-            return f"[Reply to @{reply_user.username}: {text}]"
+            return f"[Reply to @{reply_user.username} (msg {reply_msg_id}): {text}]"
         elif reply_user and getattr(reply_user, "first_name", None):
-            return f"[Reply to {reply_user.first_name}: {text}]"
+            return f"[Reply to {reply_user.first_name} (msg {reply_msg_id}): {text}]"
         else:
-            return f"[Reply to: {text}]"
+            return f"[Reply to (msg {reply_msg_id}): {text}]"
 
     async def _download_message_media(
         self, msg: Message, *, add_failure_content: bool = False
