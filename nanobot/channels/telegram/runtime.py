@@ -1720,14 +1720,15 @@ class TelegramChannel(BaseChannel):
         reply_user = getattr(reply, "from_user", None)
 
         reply_msg_id = getattr(reply, "message_id", None)
+        msg_id_suffix = f" (msg {reply_msg_id})" if reply_msg_id is not None else ""
         if bot_id and reply_user and getattr(reply_user, "id", None) == bot_id:
-            return f"[Reply to bot (msg {reply_msg_id}): {text}]"
+            return f"[Reply to bot{msg_id_suffix}: {text}]"
         elif reply_user and getattr(reply_user, "username", None):
-            return f"[Reply to @{reply_user.username} (msg {reply_msg_id}): {text}]"
+            return f"[Reply to @{reply_user.username}{msg_id_suffix}: {text}]"
         elif reply_user and getattr(reply_user, "first_name", None):
-            return f"[Reply to {reply_user.first_name} (msg {reply_msg_id}): {text}]"
+            return f"[Reply to {reply_user.first_name}{msg_id_suffix}: {text}]"
         else:
-            return f"[Reply to (msg {reply_msg_id}): {text}]"
+            return f"[Reply to{msg_id_suffix}: {text}]"
 
     async def _download_message_media(
         self, msg: Message, *, add_failure_content: bool = False

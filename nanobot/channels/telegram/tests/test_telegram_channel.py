@@ -2197,7 +2197,7 @@ async def test_on_message_includes_reply_context() -> None:
     await channel._on_message(update, None)
 
     assert len(handled) == 1
-    assert handled[0]["content"].startswith("[Reply to: Hello]")
+    assert handled[0]["content"].startswith("[Reply to (msg 2): Hello]")
     assert "translate this" in handled[0]["content"]
 
 
