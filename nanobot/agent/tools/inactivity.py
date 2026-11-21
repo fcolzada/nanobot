@@ -5,8 +5,11 @@ Allows cron jobs to check if the user has been inactive for a specified period.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING
+
+from loguru import logger
 
 from nanobot.agent.tools.base import Tool, ToolResult, tool_parameters
 from nanobot.agent.tools.context import ToolContext
@@ -80,6 +83,8 @@ class InactivityTool(Tool):
         if action != "check":
             return ToolResult.error(f"Unknown action: {action}. Use: check")
 
+        logger.debug("inactivity tool called: action={action}, session_key={session_key}", action=action, session_key=session_key)
+
         # Get session key from request context if not provided
         if session_key is None:
             from nanobot.agent.tools.context import current_request_context
@@ -110,14 +115,15 @@ class InactivityTool(Tool):
         effective_threshold = self.threshold_minutes
         is_inactive = inactive_minutes >= effective_threshold
 
-        import json
-        return ToolResult(json.dumps({
+        payload = {
             "inactive_minutes": inactive_minutes,
             "is_inactive": is_inactive,
             "threshold_minutes": effective_threshold,
             "last_active": last_active.isoformat(),
             "checked_at": now.isoformat(),
-        }))
+        }
+        logger.debug("inactivity tool result: {payload}", payload=payload)
+        return ToolResult(json.dumps(payload))
 
 
 def register_inactivity_tool(
