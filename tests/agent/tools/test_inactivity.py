@@ -281,7 +281,7 @@ class TestInactivityToolRegistration:
         assert "inactivity" in names
 
     def test_registered_tool_has_correct_schema(self):
-        """Registered tool should not have threshold_minutes in parameters."""
+        """Registered tool exposes action, session_key, and optional threshold_minutes."""
         tools = ToolRegistry()
         session_manager = MagicMock(spec=SessionManager)
 
@@ -292,8 +292,8 @@ class TestInactivityToolRegistration:
         params = inactivity_def["function"]["parameters"]
         properties = params.get("properties", {})
 
-        # threshold_minutes should NOT be in the schema (LLM cannot override)
-        assert "threshold_minutes" not in properties
+        # threshold_minutes is an optional per-call override of the registered default.
+        assert "threshold_minutes" in properties
         assert "action" in properties
         assert "session_key" in properties
         assert params.get("required") == ["action"]

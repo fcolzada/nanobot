@@ -33,11 +33,15 @@ _INACTIVITY_PARAMETERS = tool_parameters_schema(
     session_key=StringSchema(
         "Session key to check (default: current session)"
     ),
+    threshold_minutes=IntegerSchema(
+        description="Inactivity threshold in minutes. Overrides the tool's default threshold for this check."
+    ),
     required=["action"],
     description=(
         "Check if the user has been inactive for more than the configured threshold. "
         "Returns the inactivity duration and whether it exceeds the threshold. "
-        "Useful for cron jobs that should only engage when the user is away."
+        "Useful for cron jobs that should only engage when the user is away. "
+        "An optional threshold_minutes overrides the tool default for this check."
     ),
 )
 
@@ -79,11 +83,12 @@ class InactivityTool(Tool):
         *,
         action: str,
         session_key: str | None = None,
+        threshold_minutes: int | None = None,
     ) -> ToolResult:
         if action != "check":
             return ToolResult.error(f"Unknown action: {action}. Use: check")
 
-        logger.debug("inactivity tool called: action={action}, session_key={session_key}", action=action, session_key=session_key)
+        logger.debug("inactivity tool called: action={action}, session_key={session_key}, threshold_minutes={threshold_minutes}", action=action, session_key=session_key, threshold_minutes=threshold_minutes)
 
         # Get session key from request context if not provided
         if session_key is None:
@@ -112,7 +117,8 @@ class InactivityTool(Tool):
 
         inactive_seconds = (now - last_active).total_seconds()
         inactive_minutes = int(inactive_seconds / 60)
-        effective_threshold = self.threshold_minutes
+        # Per-call threshold overrides the constructor default; otherwise use default.
+        effective_threshold = threshold_minutes if threshold_minutes is not None else self.threshold_minutes
         is_inactive = inactive_minutes >= effective_threshold
 
         payload = {
@@ -131,6 +137,7 @@ def register_inactivity_tool(
 ) -> None:
     """Register the inactivity tool with the given registry.
 
-    The configured threshold always wins; the LLM-supplied value is ignored.
+    The configured threshold is the default; a per-call threshold_minutes
+    supplied to execute() overrides it for that check.
     """
     tools.register(InactivityTool(session_manager, threshold_minutes=threshold_minutes))
